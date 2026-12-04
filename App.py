@@ -1,5 +1,5 @@
 """
-StudyAI: a local-first study planner with a dark, space-themed interface.
+StudyAI Pro: a polished, local-first study workspace with a fluid cursor and space-inspired interface.
 
 Setup (once):
     python -m pip install -U "streamlit>=1.40" pypdf
@@ -18,7 +18,7 @@ What it does
 Nothing is sent to an AI service. Files are read inside the running Streamlit session.
 
 Notes for maintainers
-    * Visual effects (starfield, 3D orb, liquid cursor) live in FX_JS and are mounted
+    * Visual effects (starfield, 3D orb, fluid cursor) live in FX_JS and are mounted
       into the host page by inject_fx(). If you change FX_JS, bump FX_VERSION.
     * All user-provided text is escaped with esc() before it is placed inside HTML.
     * PDF support is optional (pypdf). TXT files always work.
@@ -245,6 +245,10 @@ def build_plan(
 ) -> list[PlanItem]:
     """Create a transparent rule-based plan: topics share the days before the exam evenly."""
     today = today or date.today()
+    if minutes_per_day < 1:
+        raise ValueError("minutes_per_day must be at least 1")
+    if not isinstance(exam_day, date):
+        raise TypeError("exam_day must be a datetime.date")
     days_left = max(1, (exam_day - today).days)
     practice_ratio = CONFIDENCE_LEVELS.get(confidence, CONFIDENCE_LEVELS[DEFAULT_CONFIDENCE])
 
@@ -452,10 +456,48 @@ body{background:transparent!important;font-family:var(--font)}
   .stApp *,.stApp *::before,.stApp *::after{animation:none!important;transition:none!important}
 }
 .stApp .stButton>button:disabled,.stApp .stButton>button:disabled:hover{opacity:.35;cursor:not-allowed;background:transparent!important;color:var(--ink)!important;border-color:rgba(255,255,255,.5)!important}
+
 .stat-value.is-text{font-size:1.2rem;font-weight:400;line-height:1.5;overflow-wrap:anywhere}
+
+/* ---------- Studio finish ---------- */
+html{scroll-behavior:smooth}
+.stApp .block-container{animation:saiPageIn .55s cubic-bezier(.2,.7,.2,1) both}
+@keyframes saiPageIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.stApp .st-key-box-flow,.stApp .st-key-box-actions,.stApp .st-key-box-setup,.stApp .st-key-box-upload{
+  background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018))!important;
+  border:1px solid rgba(190,190,255,.13)!important;box-shadow:0 18px 60px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.035)!important;
+}
+.stApp .st-key-hero{isolation:isolate;border-color:rgba(180,170,255,.2)!important;
+  background:radial-gradient(ellipse at 50% 45%,rgba(105,90,220,.12),transparent 54%),
+  linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.006))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 28px 90px rgba(0,0,0,.2)!important}
+.stApp .st-key-hero:after{content:"";position:absolute;inset:12px;border:1px solid rgba(255,255,255,.035);pointer-events:none;z-index:-1}
+.stApp .st-key-hero_cta button,.stApp .stButton>button,.stApp .stDownloadButton>button{
+  position:relative;overflow:hidden;transition:transform .22s var(--ease),background .25s,border-color .25s,box-shadow .25s!important}
+.stApp .stButton>button:hover,.stApp .stDownloadButton>button:hover{
+  transform:translateY(-2px)!important;box-shadow:0 9px 28px rgba(124,108,255,.14)!important}
+.stApp [data-baseweb="input"],.stApp [data-baseweb="textarea"],.stApp [data-baseweb="select"]>div{
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease!important}
+.stApp [data-testid="stExpander"]{transition:border-color .2s ease,transform .2s ease!important}
+.stApp [data-testid="stExpander"]:hover{border-color:rgba(170,160,255,.28)!important}
+.stApp [data-testid="stFileUploaderDropzone"]{transition:border-color .2s ease,background .2s ease!important}
+.stApp [data-testid="stFileUploaderDropzone"]:hover{border-color:rgba(124,108,255,.6)!important;background:rgba(124,108,255,.045)!important}
+.stApp .st-key-topbar [data-testid="stRadio"] label:has(input:checked){box-shadow:inset 0 0 0 1px rgba(170,160,255,.22),0 5px 20px rgba(0,0,0,.12)!important}
+.stApp .st-key-topbar [data-testid="stRadio"] label:hover{background:rgba(255,255,255,.045)}
+.stApp .st-key-hero_cta button{box-shadow:0 0 30px rgba(124,108,255,.10)!important}
+.rm-row{transition:background .22s ease,padding .22s ease}
+.rm-row:hover{background:rgba(255,255,255,.025);padding-left:1.25rem}
+@media(max-width:760px){
+  .stApp .st-key-hero{min-height:420px}
+  .stApp h1.hero-title{letter-spacing:.2em;padding-left:.2em!important}
+  .stApp p.hero-tag{letter-spacing:.18em;padding-left:.18em}
+  .stApp .st-key-topbar [data-testid="stRadio"] label{padding:.5rem .72rem}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.stApp .block-container{animation:none}}
+
 '''
 
-FX_VERSION = "1.0.1"
+FX_VERSION = "2.0.0"
 FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs in the host page. */
 (function () {
   "use strict";
@@ -729,133 +771,134 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
     return { draw: draw };
   });
 
-  /* -------------------------------------------------------- liquid cursor */
-  var MAXP = 28;
-  var LIQ_VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}";
-  var LIQ_FS = [
-    "precision highp float;",
-    "uniform vec2 uRes; uniform float uTime; uniform vec4 uPts[" + MAXP + "]; uniform float uGlow;",
-    NOISE,
-    "float smin(float a,float b,float k){float h=max(k-abs(a-b),0.0)/k;return min(a,b)-h*h*k*0.25;}",
-    "void main(){",
-    " vec2 px=gl_FragCoord.xy; vec2 uv=px/uRes;",
-    " float warp=snoise(vec3(px*0.011,uTime*0.35))*9.0+snoise(vec3(px*0.027,uTime*0.6+4.0))*3.5;",
-    " vec2 q=px+vec2(warp,snoise(vec3(px*0.011+9.0,uTime*0.35))*9.0);",
-    " float d=1e5;",
-    " for(int i=0;i<" + MAXP + ";i++){",
-    "  vec4 pt=uPts[i]; if(pt.w<=0.0) continue;",
-    "  d=smin(d,length(q-pt.xy)-pt.z,pt.z*1.1+8.0);",
-    " }",
-    " if(d>40.0){gl_FragColor=vec4(0.0);return;}",
-    " float edge=1.5;",
-    " float mask=1.0-smoothstep(-edge,edge,d);",
-    " float depth=clamp(-d/42.0,0.0,1.0);",
-    " float rim=smoothstep(-9.0,0.0,d)*(1.0-smoothstep(0.0,2.5,d));",
-    " vec3 c1=vec3(0.40,0.34,0.96); vec3 c2=vec3(0.28,0.82,1.0); vec3 c3=vec3(0.95,0.55,0.98);",
-    " float flow=snoise(vec3(px*0.004,uTime*0.18))*0.5+0.5;",
-    " float flow2=snoise(vec3(px*0.007+3.0,uTime*0.25))*0.5+0.5;",
-    " vec3 col=mix(c1,c2,smoothstep(0.30,0.70,flow)); col=mix(col,c3,smoothstep(0.45,0.80,flow2)*0.7);",
-    " vec2 g=fract(px/22.0)-0.5; float dots=smoothstep(0.16,0.04,length(g));",
-    " vec2 cell=floor(px/22.0); float tw=0.55+0.45*sin(uTime*2.0+dot(cell,vec2(12.9898,78.233)));",
-    " vec3 fill=col*(0.55+0.45*depth)+vec3(0.85,0.92,1.0)*dots*0.85*tw*(0.35+0.65*depth);",
-    " vec3 edgeCol=vec3(0.88,0.93,1.0)*rim*0.85;",
-    " float a=mask*clamp(0.58+0.38*depth+rim*0.4,0.0,1.0)*uGlow;",
-    " gl_FragColor=vec4((fill+edgeCol)*a,a);",
-    "}"
-  ].join("\n");
-
+  /* -------------------------------------------------------- liquid cursor v2
+     A lightweight 2D metaball ribbon: spring-following head, velocity-aware
+     droplets, soft refraction-like glow, hover response and click ripples.
+     No WebGL required; capped DPR keeps it smooth on older Macs. */
   var liquid = guard(function () {
     if (reduced || !finePointer) return null;
-    var canvas = makeCanvas("sai-liquid",
-      "position:fixed;inset:0;width:100vw;height:100vh;z-index:99990;pointer-events:none;mix-blend-mode:screen;display:block;");
-    var gl = getGL(canvas, { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
-    if (!gl) return null;
-    var prog;
-    try { prog = program(gl, LIQ_VS, LIQ_FS); } catch (e) { if (w.console) console.warn("[StudyAI] liquid cursor disabled:", e.message); return null; }
-    doc.body.appendChild(canvas);
-    disposers.push(function () {
-      canvas.remove();
-      var ext = gl.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext();
-    });
-    gl.useProgram(prog);
-    var qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    var pl = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
-    var uRes = gl.getUniformLocation(prog, "uRes"), uTime = gl.getUniformLocation(prog, "uTime"),
-        uPts = gl.getUniformLocation(prog, "uPts"), uGlow = gl.getUniformLocation(prog, "uGlow");
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clearColor(0, 0, 0, 0);
 
-    var SCALE = 0.5, W = 0, H = 0, lost = false;
+    var canvas = makeCanvas("sai-liquid",
+      "position:fixed;inset:0;width:100vw;height:100vh;z-index:99990;pointer-events:none;display:block;mix-blend-mode:screen;will-change:transform;");
+    var ctx = canvas.getContext("2d", { alpha: true, desynchronized: true });
+    if (!ctx) return null;
+    doc.body.appendChild(canvas);
+    disposers.push(function () { canvas.remove(); });
+
+    var dpr = 1, W = 0, H = 0;
     function resize() {
-      W = Math.max(2, Math.round(w.innerWidth * SCALE)); H = Math.max(2, Math.round(w.innerHeight * SCALE));
-      canvas.width = W; canvas.height = H; gl.viewport(0, 0, W, H);
+      dpr = Math.min(w.devicePixelRatio || 1, 1.5);
+      W = w.innerWidth; H = w.innerHeight;
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+      canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize(); on(w, "resize", resize);
-    on(canvas, "webglcontextlost", function (e) { e.preventDefault(); lost = true; });
-    on(canvas, "webglcontextrestored", function () { lost = false; });
 
-    var pts = [], head = { x: -999, y: -999, vx: 0, vy: 0 }, target = { x: -999, y: -999 };
-    var seen = false, lastSpawn = { x: 0, y: 0 }, lastMove = 0, active = false, cleared = true, glow = 0;
-    var data = new Float32Array(MAXP * 4);
+    var pointer = { x: -1000, y: -1000, tx: -1000, ty: -1000, vx: 0, vy: 0 };
+    var active = false, lastMove = 0, lastSpawn = { x: -1000, y: -1000 };
+    var trail = [], ripples = [], hover = 0, hoverTarget = false, everMoved = false;
+    var MAX_TRAIL = 22;
+    var palette = ["#8b7cff", "#62ddff", "#d78cff", "#f4f7ff"];
 
-    on(w, "pointermove", function (e) {
+    function onMove(e) {
       if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
-      target.x = e.clientX; target.y = e.clientY; lastMove = performance.now();
-      if (!seen) { seen = true; head.x = target.x; head.y = target.y; lastSpawn.x = head.x; lastSpawn.y = head.y; }
-      active = true;
-    }, { passive: true });
-    on(doc.documentElement, "pointerleave", function () { active = false; });
-    on(w, "blur", function () { active = false; });
-
-    function spawn(x, y, life, rad, now) {
-      pts.push({ x: x, y: y, born: now, life: life, rad: rad });
-      if (pts.length > MAXP - 1) pts.shift();
+      if (pointer.tx < -500) {
+        everMoved = true;
+        pointer.x = pointer.tx = e.clientX;
+        pointer.y = pointer.ty = e.clientY;
+        lastSpawn.x = pointer.x; lastSpawn.y = pointer.y;
+      } else {
+        pointer.tx = e.clientX; pointer.ty = e.clientY;
+      }
+      lastMove = performance.now(); active = true;
+      var hit = e.target && e.target.closest ? e.target.closest(
+        "a,button,[role=button],[role=tab],input,textarea,select,label,summary,[data-baseweb=select],[data-testid=stFileUploaderDropzone]"
+      ) : null;
+      hoverTarget = !!hit;
     }
-    function draw(t, dt) {
-      if (lost) return;
-      var now = t;
-      if (seen) {
-        var k = 1 - Math.pow(0.0009, dt / 1000);
-        var px = head.x, py = head.y;
-        head.x += (target.x - head.x) * k; head.y += (target.y - head.y) * k;
-        head.vx = (head.x - px) / Math.max(dt, 1) * 16; head.vy = (head.y - py) / Math.max(dt, 1) * 16;
-        var dist = Math.hypot(head.x - lastSpawn.x, head.y - lastSpawn.y);
-        var speed = Math.hypot(head.vx, head.vy);
-        if (active && dist > 9) {
-          var steps = Math.min(8, Math.floor(dist / 9));
-          for (var s = 1; s <= steps; s++) {
-            var f = s / steps;
-            spawn(lastSpawn.x + (head.x - lastSpawn.x) * f, lastSpawn.y + (head.y - lastSpawn.y) * f,
-              950 + Math.min(speed, 40) * 9, 15 + Math.min(speed, 40) * 0.55, now);
-          }
-          lastSpawn.x = head.x; lastSpawn.y = head.y;
+    on(w, "pointermove", onMove, { passive: true });
+    on(doc.documentElement, "pointerleave", function () { active = false; hoverTarget = false; });
+    on(w, "blur", function () { active = false; hoverTarget = false; });
+    on(w, "pointerdown", function (e) {
+      if (!finePointer) return;
+      ripples.push({ x: e.clientX, y: e.clientY, born: performance.now(), life: 620 });
+      if (ripples.length > 4) ripples.shift();
+    }, { passive: true });
+
+    function addTrail(x, y, speed, now) {
+      trail.push({ x: x, y: y, born: now, life: 480 + Math.min(speed, 45) * 5,
+        radius: 8 + Math.min(speed, 45) * 0.20, hue: Math.random() });
+      if (trail.length > MAX_TRAIL) trail.shift();
+    }
+    function blob(x, y, radius, alpha, now, tint) {
+      var pulse = 0.94 + Math.sin(now * 0.003 + x * 0.012) * 0.06;
+      var r = radius * pulse;
+      var g = ctx.createRadialGradient(x - r * 0.28, y - r * 0.34, r * 0.04, x, y, r * 1.28);
+      g.addColorStop(0, "rgba(255,255,255," + (alpha * 0.92) + ")");
+      g.addColorStop(0.18, tint);
+      g.addColorStop(0.58, "rgba(100,125,255," + (alpha * 0.48) + ")");
+      g.addColorStop(1, "rgba(75,180,255,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.28, 0, Math.PI * 2); ctx.fill();
+    }
+    function draw(now, dt) {
+      var elapsed = Math.max(1, Math.min(48, dt || 16));
+      var k = 1 - Math.pow(0.0007, elapsed / 1000);
+      var oldX = pointer.x, oldY = pointer.y;
+      pointer.x += (pointer.tx - pointer.x) * k;
+      pointer.y += (pointer.ty - pointer.y) * k;
+      pointer.vx = (pointer.x - oldX) / elapsed * 16;
+      pointer.vy = (pointer.y - oldY) / elapsed * 16;
+      var speed = Math.hypot(pointer.vx, pointer.vy);
+      if (!everMoved && !ripples.length) return;
+      if (active && now - lastMove > 115) active = false;
+      hover += 0; // keep the engine state explicit; hover eases below
+      hover = hover + ((hoverTarget ? 1 : 0) - hover) * (1 - Math.pow(0.001, elapsed / 1000));
+
+      var dist = Math.hypot(pointer.x - lastSpawn.x, pointer.y - lastSpawn.y);
+      if (active && dist > 5) {
+        var steps = Math.min(7, Math.max(1, Math.ceil(dist / 10)));
+        for (var i = 1; i <= steps; i++) {
+          var f = i / steps;
+          addTrail(lastSpawn.x + (pointer.x - lastSpawn.x) * f,
+            lastSpawn.y + (pointer.y - lastSpawn.y) * f, speed, now);
         }
+        lastSpawn.x = pointer.x; lastSpawn.y = pointer.y;
       }
-      for (var i = pts.length - 1; i >= 0; i--) if (now - pts[i].born > pts[i].life) pts.splice(i, 1);
 
-      var idle = !active && pts.length === 0;
-      glow += ((active || pts.length ? 1 : 0) - glow) * 0.12;
-      if (idle) { if (!cleared) { gl.clear(gl.COLOR_BUFFER_BIT); cleared = true; } return; }
-      cleared = false;
-
-      data.fill(0);
-      var n = 0;
-      for (var j = 0; j < pts.length && n < MAXP - 1; j++, n++) {
-        var p = pts[j], age = (now - p.born) / p.life, e = 1 - age;
-        var r = p.rad * (0.25 + 0.75 * e * e * (3 - 2 * e)) * SCALE;
-        data[n * 4] = p.x * SCALE; data[n * 4 + 1] = (w.innerHeight - p.y) * SCALE; data[n * 4 + 2] = r; data[n * 4 + 3] = 1;
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.92;
+      ctx.filter = "blur(8px)";
+      for (var j = trail.length - 1; j >= 0; j--) {
+        var p = trail[j], age = (now - p.born) / p.life;
+        if (age >= 1) { trail.splice(j, 1); continue; }
+        var fade = Math.pow(1 - age, 1.35);
+        var radius = p.radius * (0.55 + fade * 0.8);
+        var tint = palette[Math.min(2, Math.floor(p.hue * 3))];
+        blob(p.x, p.y, radius, fade * 0.55, now, tint);
       }
-      if (seen && (active || pts.length)) {
-        var hr = (active ? 24 : 12) * SCALE;
-        data[n * 4] = head.x * SCALE; data[n * 4 + 1] = (w.innerHeight - head.y) * SCALE; data[n * 4 + 2] = hr; data[n * 4 + 3] = 1;
+      ctx.filter = "blur(1.2px)";
+      if (pointer.tx > -500 && (active || trail.length)) {
+        var core = (active ? 16 : 10) + hover * 5 + Math.min(speed, 50) * 0.08;
+        blob(pointer.x, pointer.y, core, active ? 0.92 : 0.35, now, "rgba(100,220,255,.92)");
+        ctx.filter = "none";
+        ctx.strokeStyle = "rgba(235,245,255," + (0.48 + hover * 0.3) + ")";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(pointer.x, pointer.y, core * (1.18 + hover * 0.22), 0, Math.PI * 2); ctx.stroke();
       }
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform2f(uRes, W, H);
-      gl.uniform1f(uTime, now * 0.001);
-      gl.uniform1f(uGlow, clamp(glow, 0, 1));
-      gl.uniform4fv(uPts, data);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      ctx.filter = "none";
+      for (var q = ripples.length - 1; q >= 0; q--) {
+        var ripple = ripples[q], ra = (now - ripple.born) / ripple.life;
+        if (ra >= 1) { ripples.splice(q, 1); continue; }
+        ctx.globalAlpha = (1 - ra) * 0.55;
+        ctx.strokeStyle = "rgba(150,220,255,.9)";
+        ctx.lineWidth = 1.2 - ra * 0.7;
+        ctx.beginPath(); ctx.arc(ripple.x, ripple.y, 5 + ra * 34, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
     }
     return { draw: draw };
   });
@@ -1191,7 +1234,7 @@ def page_setup() -> None:
                 exam_day = st.date_input("Exam date", value=default_exam, min_value=today)
             with col2:
                 minutes = st.slider(
-                    "Available study time each day", 15, 240, int(current.get("minutes", 60)), 15, format="%d minutes"
+                    "Available study time each day", 15, 240, min(240, max(15, int(current.get("minutes", 60)))), 15, format="%d minutes"
                 )
                 confidence = st.selectbox("How confident do you feel?", confidence_options, index=confidence_index)
             topics_raw = st.text_area(
@@ -1291,7 +1334,7 @@ def page_library() -> None:
         st.rerun()
 
     docs = current_docs()
-    render(f'<h3 class="box-title" style="margin-top:1.6rem">Imported files ({len(docs)})</h3>')
+    render(f'<h3 class="box-title" style="margin-top:1.6rem">Your library <span style="color:var(--dim);font-weight:400">· {len(docs)}/{MAX_FILES}</span></h3>')
     if not docs:
         notice("info", "Your library is empty. Add a PDF or TXT file above to get started.")
     for doc in docs:
