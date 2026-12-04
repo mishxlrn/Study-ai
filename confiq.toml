@@ -1,0 +1,24 @@
+# Place this file at  .streamlit/config.toml  (next to StudyAI_Pro.py)
+2
+[theme]
+3
+base = "dark"
+4
+primaryColor = "#7c6cff"
+5
+backgroundColor = "#05060b"
+6
+secondaryBackgroundColor = "#0e1018"
+7
+textColor = "#f2f4f8"
+8
+font = "sans serif"
+9
+
+10
+[browser]
+11
+
+
+gatherUsageStats = false
+12
