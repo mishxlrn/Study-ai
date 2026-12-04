@@ -304,9 +304,10 @@ THEME_CSS = r'''@import url('https://fonts.googleapis.com/css2?family=Montserrat
 }
 
 /* ---------- base ---------- */
-html,body{background:var(--void)!important;font-family:var(--font)}
-.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],.stMain{background:transparent!important}
-.stApp{position:relative;z-index:1;color:var(--ink)!important;font-family:var(--font)!important}
+html{background:var(--void)!important}
+body{background:transparent!important;font-family:var(--font)}
+.stApp,[data-testid="stApp"],[data-testid="stAppViewContainer"],[data-testid="stMain"],.stMain,[data-testid="stBottom"]{background:transparent!important}
+.stApp{color:var(--ink)!important;font-family:var(--font)!important}
 .stApp p,.stApp li,.stApp label,.stApp summary,.stApp button,.stApp input,.stApp textarea,
 .stApp [data-baseweb],.stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stWidgetLabel"]{font-family:var(--font)!important}
 .stApp [data-testid="stMarkdownContainer"] p{color:var(--mist)}
@@ -341,8 +342,7 @@ html,body{background:var(--void)!important;font-family:var(--font)}
 @media (max-width:760px){.st-key-topbar [data-testid="stRadio"] [role="radiogroup"]{justify-content:flex-start;margin-top:.4rem}}
 
 /* ---------- hero ---------- */
-.stApp .st-key-hero{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;min-height:clamp(480px,64vh,620px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0!important;padding:3rem 1.5rem;border:1px solid var(--line);border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,0) 60%)}
-.stApp .st-key-hero>*:not(canvas){position:relative;z-index:1}
+.stApp .st-key-hero{box-sizing:border-box;position:relative;overflow:hidden;min-height:clamp(480px,64vh,620px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0!important;padding:3rem 1.5rem;border:1px solid var(--line);border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,0) 60%)}
 .hero-copy{text-align:center}
 .stApp h1.hero-title{font:300 clamp(2.3rem,8.2vw,5.4rem)/1 var(--font)!important;letter-spacing:.34em;padding:0 0 0 .34em!important;margin:0!important;text-transform:uppercase;color:var(--ink)!important;text-shadow:0 2px 44px rgba(0,0,0,.7);animation:saiRise 1.5s var(--ease) both}
 .hero-rule{width:56px;height:1px;background:rgba(255,255,255,.42);margin:1.7rem auto 1.4rem}
@@ -455,7 +455,7 @@ html,body{background:var(--void)!important;font-family:var(--font)}
 .stat-value.is-text{font-size:1.2rem;font-weight:400;line-height:1.5;overflow-wrap:anywhere}
 '''
 
-FX_VERSION = "1.0.0"
+FX_VERSION = "1.0.1"
 FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs in the host page. */
 (function () {
   "use strict";
@@ -476,6 +476,9 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
     disposers.push(function () { target.removeEventListener(type, fn, opts); });
   }
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function guard(fn) {
+    try { return fn(); } catch (e) { if (w.console) console.warn("[StudyAI] effect disabled:", e && e.message); return null; }
+  }
 
   function makeCanvas(id, css) {
     var c = doc.createElement("canvas");
@@ -510,9 +513,9 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
   }
 
   /* ---------------------------------------------------------------- stars */
-  var stars = (function () {
+  var stars = guard(function () {
     var canvas = makeCanvas("sai-stars",
-      "position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;display:block;background:radial-gradient(120% 90% at 50% 12%,rgba(46,40,96,.32) 0%,rgba(12,12,26,.12) 55%,rgba(5,6,11,0) 100%);");
+      "position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;pointer-events:none;display:block;background:radial-gradient(120% 90% at 50% 12%,rgba(46,40,96,.32) 0%,rgba(12,12,26,.12) 55%,rgba(5,6,11,0) 100%);");
     doc.body.insertBefore(canvas, doc.body.firstChild);
     disposers.push(function () { canvas.remove(); });
     var ctx = canvas.getContext("2d");
@@ -558,7 +561,7 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
       ctx.globalAlpha = 1;
     }
     return { draw: draw };
-  })();
+  });
 
   /* ------------------------------------------------------------------ orb */
   var NOISE = [
@@ -670,13 +673,12 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
     return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
   }
 
-  var orb = (function () {
+  var orb = guard(function () {
     var canvas = makeCanvas("sai-orb",
-      "position:absolute;left:50%;top:45%;width:min(78%,580px);aspect-ratio:1/1;transform:translate(-50%,-50%);z-index:0;pointer-events:none;display:block;");
+      "position:fixed;left:0;top:0;width:10px;height:10px;z-index:-1;pointer-events:none;display:none;will-change:transform;");
     var gl = getGL(canvas, { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "default" });
     if (!gl) return null;
-    var prog;
-    try { prog = program(gl, ORB_VS, ORB_FS); } catch (e) { if (w.console) console.warn("[StudyAI] orb disabled:", e.message); return null; }
+    var prog = program(gl, ORB_VS, ORB_FS);
     gl.useProgram(prog);
     var mesh = sphere(128, 96);
     var vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, mesh.verts, gl.STATIC_DRAW);
@@ -687,30 +689,33 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
     ["uTime", "uProj", "uView", "uAmp", "uMouse"].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.clearColor(0, 0, 0, 0);
-    var host = null, lastW = 0, lastH = 0, mx = 0, my = 0, smx = 0, smy = 0;
+    doc.body.appendChild(canvas);   // never inside Streamlit's own (React-managed) elements
+    disposers.push(function () {
+      canvas.remove();
+      var ext = gl.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext();
+    });
+    var lastW = 0, mx = 0, my = 0, smx = 0, smy = 0, lost = false, shown = false;
     on(w, "pointermove", function (e) { mx = e.clientX / w.innerWidth - 0.5; my = e.clientY / w.innerHeight - 0.5; }, { passive: true });
-    var lost = false;
     on(canvas, "webglcontextlost", function (e) { e.preventDefault(); lost = true; });
     on(canvas, "webglcontextrestored", function () { lost = false; });
 
-    function attach() {
-      var h = doc.querySelector(".st-key-hero");
-      if (h === host && canvas.parentNode === host) return;
-      host = h;
-      if (host) { host.insertBefore(canvas, host.firstChild); }
-      else if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
-    }
-    function size() {
-      var r = canvas.getBoundingClientRect();
-      var dpr = Math.min(w.devicePixelRatio || 1, 2);
-      var pw = Math.max(2, Math.round(r.width * dpr)), ph = Math.max(2, Math.round(r.height * dpr));
-      if (pw !== lastW || ph !== lastH) { canvas.width = pw; canvas.height = ph; lastW = pw; lastH = ph; gl.viewport(0, 0, pw, ph); }
-    }
+    function hide() { if (shown) { canvas.style.display = "none"; shown = false; } }
     function draw(t) {
-      if (!host || !canvas.isConnected || lost) return;
-      var r = canvas.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > w.innerHeight || r.width < 4) return;
-      size();
+      if (lost) return;
+      var host = doc.querySelector(".st-key-hero");
+      if (!host) return hide();
+      var r = host.getBoundingClientRect();
+      if (r.width < 40 || r.height < 40 || r.bottom < 0 || r.top > w.innerHeight) return hide();
+      var size = Math.max(40, Math.round(Math.min(r.width * 0.78, 580, r.height * 1.05)));
+      var left = Math.round(r.left + r.width / 2 - size / 2), top = Math.round(r.top + r.height * 0.45 - size / 2);
+      var cl = Math.max(0, r.left - left), ct = Math.max(0, r.top - top);
+      var cr = Math.max(0, left + size - r.right), cb = Math.max(0, top + size - r.bottom);
+      canvas.style.clipPath = "inset(" + ct + "px " + cr + "px " + cb + "px " + cl + "px)";
+      canvas.style.width = size + "px"; canvas.style.height = size + "px";
+      canvas.style.transform = "translate(" + left + "px," + top + "px)";
+      if (!shown) { canvas.style.display = "block"; shown = true; }
+      var pw = Math.round(size * Math.min(w.devicePixelRatio || 1, 2));
+      if (pw !== lastW) { canvas.width = pw; canvas.height = pw; lastW = pw; gl.viewport(0, 0, pw, pw); }
       smx += (mx - smx) * 0.05; smy += (my - smy) * 0.05;
       var time = reduced ? 8.0 : t * 0.001;
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -721,12 +726,8 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
       gl.uniformMatrix4fv(U.uView, false, viewMatrix(0.30 + smy * 0.30, (reduced ? 0.6 : time * 0.09) + smx * 0.45, 5.8));
       gl.drawElements(gl.TRIANGLES, mesh.idx.length, gl.UNSIGNED_SHORT, 0);
     }
-    disposers.push(function () {
-      canvas.remove();
-      var ext = gl.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext();
-    });
-    return { attach: attach, draw: draw };
-  })();
+    return { draw: draw };
+  });
 
   /* -------------------------------------------------------- liquid cursor */
   var MAXP = 28;
@@ -763,7 +764,7 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
     "}"
   ].join("\n");
 
-  var liquid = (function () {
+  var liquid = guard(function () {
     if (reduced || !finePointer) return null;
     var canvas = makeCanvas("sai-liquid",
       "position:fixed;inset:0;width:100vw;height:100vh;z-index:99990;pointer-events:none;mix-blend-mode:screen;display:block;");
@@ -857,10 +858,10 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     return { draw: draw };
-  })();
+  });
 
   /* ----------------------------------------------------------- cursor ring */
-  var ring = (function () {
+  var ring = guard(function () {
     if (!finePointer) return null;
     var el = doc.createElement("div");
     el.id = "sai-ring"; el.setAttribute("aria-hidden", "true");
@@ -890,33 +891,24 @@ FX_JS = r'''/* StudyAI FX engine: starfield, 3D orb, liquid cursor reveal. Runs 
         el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
       }
     };
-  })();
+  });
 
   /* ---------------------------------------------------------------- loop */
   var last = performance.now();
-  var mo = null, moQueued = false;
-  function queueAttach() {
-    if (moQueued) return; moQueued = true;
-    w.requestAnimationFrame(function () { moQueued = false; if (alive && orb) orb.attach(); });
-  }
-  if (orb) {
-    orb.attach();
-    if (w.MutationObserver) {
-      mo = new MutationObserver(queueAttach);
-      mo.observe(doc.body, { childList: true, subtree: true });
-      disposers.push(function () { mo.disconnect(); });
-    }
-  }
   var starsDrawn = false;
+  function part(p, a, b) {
+    if (!p) return;
+    try { p.draw(a, b); } catch (e) { p.draw = function () {}; if (w.console) console.warn("[StudyAI] effect stopped:", e && e.message); }
+  }
   function frame(t) {
     if (!alive) return;
     rafId = w.requestAnimationFrame(frame);
     var dt = Math.min(64, t - last); last = t;
     if (!doc.hidden) {
-      if (!reduced || !starsDrawn) { stars.draw(t); starsDrawn = true; }
-      if (orb) orb.draw(t);
-      if (liquid) liquid.draw(t, dt);
-      if (ring) ring.draw(dt);
+      if (!reduced || !starsDrawn) { part(stars, t); starsDrawn = true; }
+      part(orb, t);
+      part(liquid, t, dt);
+      part(ring, dt);
     }
   }
   rafId = w.requestAnimationFrame(frame);
@@ -938,26 +930,30 @@ def inject_theme() -> None:
 
 
 def inject_fx() -> None:
-    """Mount the starfield, 3D orb and liquid cursor in the host page (idempotent)."""
+    """Mount the starfield, 3D orb and liquid cursor in the host page (idempotent).
+
+    The script is injected by a zero-height component iframe into the parent page, where it
+    attaches its canvases to <body>. It never touches Streamlit's own elements.
+    """
     script = FX_JS.replace("__VERSION__", FX_VERSION)
-
-    html_params = _parameters(st.html)
-    if "unsafe_allow_javascript" in html_params:
-        try:
-            st.html(f"<script>{script}</script>", unsafe_allow_javascript=True)
-            return
-        except Exception:
-            pass
-
-    import streamlit.components.v1 as components
-
     payload = json.dumps(script).replace("</", "<\\/")
-    components.html(
+    loader = (
         "<script>(function(){try{var h=window.parent;if(!h||h===window)return;"
         "var d=h.document,s=d.createElement('script');s.textContent=" + payload + ";"
-        "d.head.appendChild(s);s.remove();}catch(e){console.warn('StudyAI effects unavailable',e);}})();</script>",
-        height=0,
+        "d.head.appendChild(s);s.remove();}catch(e){console.warn('StudyAI effects unavailable',e);}})();</script>"
     )
+    try:
+        import streamlit.components.v1 as components
+
+        components.html(loader, height=0)
+        return
+    except Exception:
+        pass
+    if "unsafe_allow_javascript" in _parameters(st.html):  # newer Streamlit: run the script directly
+        try:
+            st.html(f"<script>{script}</script>", unsafe_allow_javascript=True)
+        except Exception:
+            pass
 
 
 def _parameters(fn: Any) -> dict[str, Any]:
@@ -1400,6 +1396,14 @@ PAGES = {
 # =====================================================================
 # Entry point
 # =====================================================================
+def safe_mode() -> bool:
+    """Open the app with ?safe=1 to switch off custom styling and effects (useful for debugging)."""
+    try:
+        return str(st.query_params.get("safe", "")).lower() in ("1", "true", "yes")
+    except Exception:
+        return False
+
+
 def streamlit_version() -> tuple[int, int]:
     parts = [int(p) for p in re.findall(r"\d+", getattr(st, "__version__", "0"))[:2]]
     return (parts + [0, 0])[0], (parts + [0, 0])[1]
@@ -1419,15 +1423,20 @@ def main() -> None:
         )
         st.stop()
 
+    safe = safe_mode()
     init_state()
-    inject_theme()
+    if not safe:
+        inject_theme()
     apply_pending_navigation()
 
     page = render_topbar()
+    if safe:
+        st.caption("Safe mode: custom styling and visual effects are switched off.")
     render_flash()
     PAGES[page]()
     render_footer()
-    inject_fx()
+    if not safe:
+        inject_fx()
 
 
 if __name__ == "__main__":
